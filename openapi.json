@@ -1651,7 +1651,7 @@
                   },
                   "primary": {
                     "type": "boolean",
-                    "description": "Tornar este o cartão principal do cliente."
+                    "description": "Tornar este o cartão principal do cliente — o anterior deixa de ser o principal. Ausente: o cartão só é o principal se o cliente ainda não tem um."
                   },
                   "numbering": {
                     "type": "string",
@@ -6152,6 +6152,7 @@
                           "description",
                           "language",
                           "enabled",
+                          "takenDown",
                           "salesQty",
                           "type",
                           "category",
@@ -6731,6 +6732,10 @@
                             ],
                             "description": "URL da página de vendas; `null` quando não há."
                           },
+                          "takenDown": {
+                            "type": "boolean",
+                            "description": "Se a Selectwin retirou este produto de venda. Enquanto `true`, o produto e as variantes dele não vendem e não podem ser alterados nem excluídos; só a Selectwin desfaz a retirada."
+                          },
                           "updatedAt": {
                             "type": "string",
                             "description": "Quando o recurso foi atualizado pela última vez (ISO 8601, UTC)."
@@ -6918,6 +6923,7 @@
                       ],
                       "createdAt": "string",
                       "salesPage": "string",
+                      "takenDown": true,
                       "updatedAt": "string",
                       "description": "string",
                       "warrantyDays": 0,
@@ -7401,6 +7407,7 @@
                     "description",
                     "language",
                     "enabled",
+                    "takenDown",
                     "salesQty",
                     "type",
                     "category",
@@ -7980,6 +7987,10 @@
                       ],
                       "description": "URL da página de vendas; `null` quando não há."
                     },
+                    "takenDown": {
+                      "type": "boolean",
+                      "description": "Se a Selectwin retirou este produto de venda. Enquanto `true`, o produto e as variantes dele não vendem e não podem ser alterados nem excluídos; só a Selectwin desfaz a retirada."
+                    },
                     "updatedAt": {
                       "type": "string",
                       "description": "Quando o recurso foi atualizado pela última vez (ISO 8601, UTC)."
@@ -8095,6 +8106,7 @@
                   ],
                   "createdAt": "string",
                   "salesPage": "string",
+                  "takenDown": true,
                   "updatedAt": "string",
                   "description": "string",
                   "warrantyDays": 0,
@@ -10268,6 +10280,7 @@
                               {
                                 "enum": [
                                   "seller",
+                                  "app",
                                   "circuitBreaker",
                                   "staff",
                                   "appRevoked"
@@ -10278,7 +10291,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "Quem desativou: `seller` (você), `circuitBreaker` (a proteção automática, depois de falhas seguidas), `staff`, ou `appRevoked` (você revogou o acesso do app que o criou); `null` enquanto ativo."
+                            "description": "Quem desativou: `seller` (você), `app` (o app que o criou, pelo token dele), `circuitBreaker` (a proteção automática, depois de falhas seguidas), `staff`, ou `appRevoked` (você revogou o acesso do app que o criou); `null` enquanto ativo."
                           },
                           "failedShotsQty": {
                             "type": "integer",
@@ -11089,6 +11102,7 @@
                         {
                           "enum": [
                             "seller",
+                            "app",
                             "circuitBreaker",
                             "staff",
                             "appRevoked"
@@ -11099,7 +11113,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Quem desativou: `seller` (você), `circuitBreaker` (a proteção automática, depois de falhas seguidas), `staff`, ou `appRevoked` (você revogou o acesso do app que o criou); `null` enquanto ativo."
+                      "description": "Quem desativou: `seller` (você), `app` (o app que o criou, pelo token dele), `circuitBreaker` (a proteção automática, depois de falhas seguidas), `staff`, ou `appRevoked` (você revogou o acesso do app que o criou); `null` enquanto ativo."
                     },
                     "failedShotsQty": {
                       "type": "integer",
@@ -11814,6 +11828,7 @@
                   "endpoint": {
                     "type": "string",
                     "format": "uri",
+                    "maxLength": 255,
                     "description": "A URL `https://` que recebe os eventos."
                   },
                   "metadata": {
@@ -18464,7 +18479,8 @@
                           "checkoutSessionId",
                           "paymentLinkId",
                           "title",
-                          "customer"
+                          "customer",
+                          "itemsSummary"
                         ],
                         "properties": {
                           "id": {
@@ -18640,6 +18656,35 @@
                               }
                             ],
                             "description": "Número de parcelas."
+                          },
+                          "itemsSummary": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "name",
+                                  "count"
+                                ],
+                                "properties": {
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "description": "O nome do primeiro item; `null` quando ele não tem nome."
+                                  },
+                                  "count": {
+                                    "type": "integer",
+                                    "description": "Quantas linhas de item a cobrança tem."
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Os itens, em resumo: o primeiro e quantos são; `null` quando a cobrança não tem item."
                           },
                           "paymentLinkId": {
                             "type": [
@@ -18828,6 +18873,10 @@
                       "approvedAt": "string",
                       "customerId": "cus_0a1b2c3d4e5f60718293",
                       "installments": 0,
+                      "itemsSummary": {
+                        "name": "Acme Ltda",
+                        "count": 0
+                      },
                       "paymentLinkId": "string",
                       "originalAmount": "string",
                       "refundedAmount": 5000,
@@ -22794,13 +22843,13 @@
                                     "amount": {
                                       "type": "integer",
                                       "minimum": 0,
-                                      "description": "O desconto, em centavos (`mode=fixed`)."
+                                      "description": "O desconto, em centavos (`mode=fixed`). Precisa ser menor que o valor da cobrança."
                                     },
                                     "percentage": {
                                       "type": "number",
-                                      "maximum": 100,
                                       "minimum": 0,
-                                      "description": "O desconto, como percentual do boleto (`mode=percentage`)."
+                                      "description": "O desconto, como percentual do boleto (`mode=percentage`), menor que 100.",
+                                      "exclusiveMaximum": 100
                                     },
                                     "daysBeforeDue": {
                                       "type": "integer",
@@ -22817,7 +22866,7 @@
                                 "description": "Descontos por antecipação (1 a 3 faixas). Nem todo banco aplica mais do que a primeira."
                               }
                             },
-                            "description": "Descontos por antecipação de um Pix com vencimento. Multa e juros não valem no Pix."
+                            "description": "Não vale no Pix com vencimento: o desconto por antecipação é recusado (422 billingDiscountNotAvailable). Multa e juros não valem no Pix."
                           }
                         },
                         "description": "Opções do Pix."
@@ -22991,13 +23040,13 @@
                                     "amount": {
                                       "type": "integer",
                                       "minimum": 0,
-                                      "description": "O desconto, em centavos (`mode=fixed`)."
+                                      "description": "O desconto, em centavos (`mode=fixed`). Precisa ser menor que o valor da cobrança."
                                     },
                                     "percentage": {
                                       "type": "number",
-                                      "maximum": 100,
                                       "minimum": 0,
-                                      "description": "O desconto, como percentual do boleto (`mode=percentage`)."
+                                      "description": "O desconto, como percentual do boleto (`mode=percentage`), menor que 100.",
+                                      "exclusiveMaximum": 100
                                     },
                                     "daysBeforeDue": {
                                       "type": "integer",
@@ -23411,6 +23460,7 @@
                           "billing",
                           "canceledAt",
                           "cancellation",
+                          "pause",
                           "discount",
                           "discounts",
                           "renewalTerms",
@@ -23437,7 +23487,7 @@
                               "string",
                               "null"
                             ],
-                            "description": "Tipo da assinatura (`recurring`)."
+                            "description": "Tipo da assinatura: `prepaid` (cada período é cobrado no começo) ou `postpaid` (cada período é cobrado no fim); assinaturas antigas podem mostrar `exactday`."
                           },
                           "items": {
                             "type": "array",
@@ -23554,6 +23604,54 @@
                               "additionalProperties": false
                             },
                             "description": "Os itens."
+                          },
+                          "pause": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "pausedBy",
+                                  "reasonCode"
+                                ],
+                                "properties": {
+                                  "pausedBy": {
+                                    "anyOf": [
+                                      {
+                                        "enum": [
+                                          "seller",
+                                          "customer",
+                                          "platform"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Quem pausou: `seller` (API ou painel), `customer` (portal) ou `platform` (Selectwin); `null` numa pausa antiga."
+                                  },
+                                  "reasonCode": {
+                                    "anyOf": [
+                                      {
+                                        "enum": [
+                                          "productTakenDown"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Por que a Selectwin pausou: `productTakenDown` (um item é de um produto que a Selectwin retirou de venda; nada foi cobrado); `null` numa pausa do lojista ou do cliente."
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Quem pausou a assinatura e por quê; `null` enquanto ela não está pausada."
                           },
                           "_links": {
                             "type": "object",
@@ -24591,6 +24689,10 @@
                           "externalReference": "string"
                         }
                       ],
+                      "pause": {
+                        "pausedBy": "seller",
+                        "reasonCode": "productTakenDown"
+                      },
                       "_links": {},
                       "method": "string",
                       "splits": [
@@ -25282,6 +25384,7 @@
                     "billing",
                     "canceledAt",
                     "cancellation",
+                    "pause",
                     "discount",
                     "discounts",
                     "renewalTerms",
@@ -25308,7 +25411,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Tipo da assinatura (`recurring`)."
+                      "description": "Tipo da assinatura: `prepaid` (cada período é cobrado no começo) ou `postpaid` (cada período é cobrado no fim); assinaturas antigas podem mostrar `exactday`."
                     },
                     "items": {
                       "type": "array",
@@ -25425,6 +25528,54 @@
                         "additionalProperties": false
                       },
                       "description": "Os itens."
+                    },
+                    "pause": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "pausedBy",
+                            "reasonCode"
+                          ],
+                          "properties": {
+                            "pausedBy": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "seller",
+                                    "customer",
+                                    "platform"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Quem pausou: `seller` (API ou painel), `customer` (portal) ou `platform` (Selectwin); `null` numa pausa antiga."
+                            },
+                            "reasonCode": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "productTakenDown"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Por que a Selectwin pausou: `productTakenDown` (um item é de um produto que a Selectwin retirou de venda; nada foi cobrado); `null` numa pausa do lojista ou do cliente."
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Quem pausou a assinatura e por quê; `null` enquanto ela não está pausada."
                     },
                     "_links": {
                       "type": "object",
@@ -27851,6 +28002,7 @@
                         {
                           "enum": [
                             "seller",
+                            "app",
                             "circuitBreaker",
                             "staff",
                             "appRevoked"
@@ -27861,7 +28013,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Quem desativou: `seller` (você), `circuitBreaker` (a proteção automática, depois de falhas seguidas), `staff`, ou `appRevoked` (você revogou o acesso do app que o criou); `null` enquanto ativo."
+                      "description": "Quem desativou: `seller` (você), `app` (o app que o criou, pelo token dele), `circuitBreaker` (a proteção automática, depois de falhas seguidas), `staff`, ou `appRevoked` (você revogou o acesso do app que o criou); `null` enquanto ativo."
                     },
                     "failedShotsQty": {
                       "type": "integer",
@@ -28482,6 +28634,7 @@
                         {
                           "enum": [
                             "seller",
+                            "app",
                             "circuitBreaker",
                             "staff",
                             "appRevoked"
@@ -28492,7 +28645,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Quem desativou: `seller` (você), `circuitBreaker` (a proteção automática, depois de falhas seguidas), `staff`, ou `appRevoked` (você revogou o acesso do app que o criou); `null` enquanto ativo."
+                      "description": "Quem desativou: `seller` (você), `app` (o app que o criou, pelo token dele), `circuitBreaker` (a proteção automática, depois de falhas seguidas), `staff`, ou `appRevoked` (você revogou o acesso do app que o criou); `null` enquanto ativo."
                     },
                     "failedShotsQty": {
                       "type": "integer",
@@ -29212,6 +29365,7 @@
                   "endpoint": {
                     "type": "string",
                     "format": "uri",
+                    "maxLength": 255,
                     "description": "A URL `https://` que recebe os eventos."
                   },
                   "metadata": {
@@ -31526,12 +31680,13 @@
                 },
                 "example": {
                   "error": {
-                    "code": "invalidParameters",
-                    "status": "Bad Request",
-                    "message": "Validation errors occurred.",
-                    "category": "validation",
+                    "code": "tooManyRequests",
+                    "status": "Too Many Requests",
+                    "details": "This endpoint is rate limited. Check the Retry-After response header for when to retry.",
+                    "message": "Too many requests. Please slow down and retry after a short wait.",
+                    "category": "rate_limit",
                     "resource": "server",
-                    "statusCode": 400
+                    "statusCode": 429
                   }
                 }
               }
@@ -32734,7 +32889,7 @@
               "minLength": 1
             },
             "required": false,
-            "description": "Tipos de movimento separados por vírgula (receivableScheduled, receivableReleased, receivableChargeback, receivableDispute, receivableRefunded, receivableCanceled, receivableSettledExternally, warrantyHeld, warrantyReleased, warrantyCover, chargebackFee, chargebackFeeRefund, antifraudFee, withdrawalFee, withdrawal, withdrawalReversal, appUsageCharge, productSubscription, debtSettlement, debtSettlementRefund, receivableAnticipated, anticipationFee, adjustment, other)."
+            "description": "Tipos de movimento separados por vírgula (receivableScheduled, receivableReleased, receivableChargeback, receivableDispute, receivableRefunded, receivableCanceled, receivableSettledExternally, warrantyHeld, warrantyReleased, warrantyCover, chargebackFee, chargebackFeeRefund, chargebackRecoveryFee, antifraudFee, withdrawalFee, withdrawal, withdrawalReversal, appUsageCharge, productSubscription, debtSettlement, debtSettlementRefund, receivableAnticipated, anticipationFee, adjustment, other)."
           },
           {
             "$ref": "#/components/parameters/SelectwinAccount"
@@ -36598,6 +36753,7 @@
                     "cookies",
                     "metadata",
                     "customInputs",
+                    "customFields",
                     "integrationType",
                     "integrationId",
                     "externalTransactionId",
@@ -36924,6 +37080,21 @@
                       "type": "string",
                       "description": "Quando o recurso foi atualizado pela última vez (ISO 8601, UTC)."
                     },
+                    "customFields": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Respostas do comprador aos campos extras do checkout, pela chave do campo; `null` quando não há."
+                    },
                     "customInputs": {
                       "type": "null",
                       "description": "Sempre `null`."
@@ -37111,6 +37282,7 @@
                     }
                   ],
                   "updatedAt": "string",
+                  "customFields": {},
                   "customInputs": null,
                   "installments": {
                     "max": 0,
@@ -37801,7 +37973,7 @@
                   "integrationType": {
                     "type": "string",
                     "maxLength": 50,
-                    "description": "Tipo da integração a que a sessão pertence (ex.: `woocommerce`)."
+                    "description": "Tipo da integração a que a sessão pertence: o slug do tipo da integração que a gerou."
                   },
                   "shippingDelivery": {
                     "type": "object",
@@ -43840,12 +44012,13 @@
                 },
                 "example": {
                   "error": {
-                    "code": "invalidParameters",
-                    "status": "Bad Request",
-                    "message": "Validation errors occurred.",
-                    "category": "validation",
+                    "code": "tooManyRequests",
+                    "status": "Too Many Requests",
+                    "details": "This endpoint is rate limited. Check the Retry-After response header for when to retry.",
+                    "message": "Too many requests. Please slow down and retry after a short wait.",
+                    "category": "rate_limit",
                     "resource": "server",
-                    "statusCode": 400
+                    "statusCode": 429
                   }
                 }
               }
@@ -44134,7 +44307,8 @@
                           "checkoutSessionId",
                           "paymentLinkId",
                           "title",
-                          "customer"
+                          "customer",
+                          "itemsSummary"
                         ],
                         "properties": {
                           "id": {
@@ -44310,6 +44484,35 @@
                               }
                             ],
                             "description": "Número de parcelas."
+                          },
+                          "itemsSummary": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "name",
+                                  "count"
+                                ],
+                                "properties": {
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "description": "O nome do primeiro item; `null` quando ele não tem nome."
+                                  },
+                                  "count": {
+                                    "type": "integer",
+                                    "description": "Quantas linhas de item a cobrança tem."
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Os itens, em resumo: o primeiro e quantos são; `null` quando a cobrança não tem item."
                           },
                           "paymentLinkId": {
                             "type": [
@@ -44510,6 +44713,10 @@
                       "approvedAt": "string",
                       "customerId": "cus_0a1b2c3d4e5f60718293",
                       "installments": 0,
+                      "itemsSummary": {
+                        "name": "Acme Ltda",
+                        "count": 0
+                      },
                       "paymentLinkId": "string",
                       "originalAmount": "string",
                       "refundedAmount": 5000,
@@ -46993,6 +47200,7 @@
                     "description",
                     "language",
                     "enabled",
+                    "takenDown",
                     "salesQty",
                     "type",
                     "category",
@@ -47572,6 +47780,10 @@
                       ],
                       "description": "URL da página de vendas; `null` quando não há."
                     },
+                    "takenDown": {
+                      "type": "boolean",
+                      "description": "Se a Selectwin retirou este produto de venda. Enquanto `true`, o produto e as variantes dele não vendem e não podem ser alterados nem excluídos; só a Selectwin desfaz a retirada."
+                    },
                     "updatedAt": {
                       "type": "string",
                       "description": "Quando o recurso foi atualizado pela última vez (ISO 8601, UTC)."
@@ -47687,6 +47899,7 @@
                   ],
                   "createdAt": "string",
                   "salesPage": "string",
+                  "takenDown": true,
                   "updatedAt": "string",
                   "description": "string",
                   "warrantyDays": 0,
@@ -48082,6 +48295,7 @@
                     "description",
                     "language",
                     "enabled",
+                    "takenDown",
                     "salesQty",
                     "type",
                     "category",
@@ -48661,6 +48875,10 @@
                       ],
                       "description": "URL da página de vendas; `null` quando não há."
                     },
+                    "takenDown": {
+                      "type": "boolean",
+                      "description": "Se a Selectwin retirou este produto de venda. Enquanto `true`, o produto e as variantes dele não vendem e não podem ser alterados nem excluídos; só a Selectwin desfaz a retirada."
+                    },
                     "updatedAt": {
                       "type": "string",
                       "description": "Quando o recurso foi atualizado pela última vez (ISO 8601, UTC)."
@@ -48776,6 +48994,7 @@
                   ],
                   "createdAt": "string",
                   "salesPage": "string",
+                  "takenDown": true,
                   "updatedAt": "string",
                   "description": "string",
                   "warrantyDays": 0,
@@ -49132,6 +49351,93 @@
               }
             },
             "description": "Não encontrado"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "statusCode",
+                        "category",
+                        "code",
+                        "message",
+                        "resource"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            }
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "validation",
+                            "authentication",
+                            "authorization",
+                            "payment",
+                            "client",
+                            "server",
+                            "rate_limit",
+                            "pending"
+                          ],
+                          "type": "string"
+                        },
+                        "resource": {
+                          "type": "string"
+                        },
+                        "statusCode": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "description": "Envelope de erro padrão",
+                  "additionalProperties": false
+                },
+                "example": {
+                  "error": {
+                    "code": "idempotencyInProgress",
+                    "status": "Conflict",
+                    "message": "A request with this idempotency key is already being processed.",
+                    "category": "client",
+                    "resource": "server",
+                    "statusCode": 409
+                  }
+                }
+              }
+            },
+            "description": "Conflito (idempotência ou estado)"
           },
           "500": {
             "content": {
@@ -49342,7 +49648,6 @@
                   },
                   "enabled": {
                     "type": "boolean",
-                    "default": true,
                     "description": "Se o produto está à venda."
                   },
                   "category": {
@@ -49353,7 +49658,6 @@
                   },
                   "language": {
                     "type": "string",
-                    "default": "pt-BR",
                     "maxLength": 10,
                     "description": "Idioma do produto (ex.: `pt-BR`)."
                   },
@@ -49400,7 +49704,7 @@
                 ],
                 "enabled": true,
                 "category": "string",
-                "language": "pt-BR",
+                "language": "string",
                 "salesPage": "string",
                 "description": "string",
                 "warrantyDays": 7,
@@ -49430,6 +49734,7 @@
                     "description",
                     "language",
                     "enabled",
+                    "takenDown",
                     "salesQty",
                     "type",
                     "category",
@@ -50009,6 +50314,10 @@
                       ],
                       "description": "URL da página de vendas; `null` quando não há."
                     },
+                    "takenDown": {
+                      "type": "boolean",
+                      "description": "Se a Selectwin retirou este produto de venda. Enquanto `true`, o produto e as variantes dele não vendem e não podem ser alterados nem excluídos; só a Selectwin desfaz a retirada."
+                    },
                     "updatedAt": {
                       "type": "string",
                       "description": "Quando o recurso foi atualizado pela última vez (ISO 8601, UTC)."
@@ -50124,6 +50433,7 @@
                   ],
                   "createdAt": "string",
                   "salesPage": "string",
+                  "takenDown": true,
                   "updatedAt": "string",
                   "description": "string",
                   "warrantyDays": 0,
@@ -50481,6 +50791,93 @@
             },
             "description": "Não encontrado"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "statusCode",
+                        "category",
+                        "code",
+                        "message",
+                        "resource"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            }
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "validation",
+                            "authentication",
+                            "authorization",
+                            "payment",
+                            "client",
+                            "server",
+                            "rate_limit",
+                            "pending"
+                          ],
+                          "type": "string"
+                        },
+                        "resource": {
+                          "type": "string"
+                        },
+                        "statusCode": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "description": "Envelope de erro padrão",
+                  "additionalProperties": false
+                },
+                "example": {
+                  "error": {
+                    "code": "idempotencyInProgress",
+                    "status": "Conflict",
+                    "message": "A request with this idempotency key is already being processed.",
+                    "category": "client",
+                    "resource": "server",
+                    "statusCode": 409
+                  }
+                }
+              }
+            },
+            "description": "Conflito (idempotência ou estado)"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -50690,7 +51087,6 @@
                   },
                   "enabled": {
                     "type": "boolean",
-                    "default": true,
                     "description": "Se o produto está à venda."
                   },
                   "category": {
@@ -50701,7 +51097,6 @@
                   },
                   "language": {
                     "type": "string",
-                    "default": "pt-BR",
                     "maxLength": 10,
                     "description": "Idioma do produto (ex.: `pt-BR`)."
                   },
@@ -50748,7 +51143,7 @@
                 ],
                 "enabled": true,
                 "category": "string",
-                "language": "pt-BR",
+                "language": "string",
                 "salesPage": "string",
                 "description": "string",
                 "warrantyDays": 7,
@@ -51067,6 +51462,93 @@
               }
             },
             "description": "Não encontrado"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "statusCode",
+                        "category",
+                        "code",
+                        "message",
+                        "resource"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            }
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "validation",
+                            "authentication",
+                            "authorization",
+                            "payment",
+                            "client",
+                            "server",
+                            "rate_limit",
+                            "pending"
+                          ],
+                          "type": "string"
+                        },
+                        "resource": {
+                          "type": "string"
+                        },
+                        "statusCode": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "description": "Envelope de erro padrão",
+                  "additionalProperties": false
+                },
+                "example": {
+                  "error": {
+                    "code": "idempotencyInProgress",
+                    "status": "Conflict",
+                    "message": "A request with this idempotency key is already being processed.",
+                    "category": "client",
+                    "resource": "server",
+                    "statusCode": 409
+                  }
+                }
+              }
+            },
+            "description": "Conflito (idempotência ou estado)"
           },
           "500": {
             "content": {
@@ -52855,6 +53337,93 @@
               }
             },
             "description": "Não encontrado"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "statusCode",
+                        "category",
+                        "code",
+                        "message",
+                        "resource"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            }
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "validation",
+                            "authentication",
+                            "authorization",
+                            "payment",
+                            "client",
+                            "server",
+                            "rate_limit",
+                            "pending"
+                          ],
+                          "type": "string"
+                        },
+                        "resource": {
+                          "type": "string"
+                        },
+                        "statusCode": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "description": "Envelope de erro padrão",
+                  "additionalProperties": false
+                },
+                "example": {
+                  "error": {
+                    "code": "idempotencyInProgress",
+                    "status": "Conflict",
+                    "message": "A request with this idempotency key is already being processed.",
+                    "category": "client",
+                    "resource": "server",
+                    "statusCode": 409
+                  }
+                }
+              }
+            },
+            "description": "Conflito (idempotência ou estado)"
           },
           "500": {
             "content": {
@@ -56607,7 +57176,8 @@
                           "checkoutSessionId",
                           "paymentLinkId",
                           "title",
-                          "customer"
+                          "customer",
+                          "itemsSummary"
                         ],
                         "properties": {
                           "id": {
@@ -56784,6 +57354,35 @@
                             ],
                             "description": "Número de parcelas."
                           },
+                          "itemsSummary": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "name",
+                                  "count"
+                                ],
+                                "properties": {
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "description": "O nome do primeiro item; `null` quando ele não tem nome."
+                                  },
+                                  "count": {
+                                    "type": "integer",
+                                    "description": "Quantas linhas de item a cobrança tem."
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Os itens, em resumo: o primeiro e quantos são; `null` quando a cobrança não tem item."
+                          },
                           "paymentLinkId": {
                             "type": [
                               "string",
@@ -56826,6 +57425,7 @@
                           "billing",
                           "canceledAt",
                           "cancellation",
+                          "pause",
                           "discount",
                           "discounts",
                           "renewalTerms",
@@ -56852,7 +57452,7 @@
                               "string",
                               "null"
                             ],
-                            "description": "Tipo da assinatura (`recurring`)."
+                            "description": "Tipo da assinatura: `prepaid` (cada período é cobrado no começo) ou `postpaid` (cada período é cobrado no fim); assinaturas antigas podem mostrar `exactday`."
                           },
                           "items": {
                             "type": "array",
@@ -56969,6 +57569,54 @@
                               "additionalProperties": false
                             },
                             "description": "Os itens."
+                          },
+                          "pause": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "required": [
+                                  "pausedBy",
+                                  "reasonCode"
+                                ],
+                                "properties": {
+                                  "pausedBy": {
+                                    "anyOf": [
+                                      {
+                                        "enum": [
+                                          "seller",
+                                          "customer",
+                                          "platform"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Quem pausou: `seller` (API ou painel), `customer` (portal) ou `platform` (Selectwin); `null` numa pausa antiga."
+                                  },
+                                  "reasonCode": {
+                                    "anyOf": [
+                                      {
+                                        "enum": [
+                                          "productTakenDown"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Por que a Selectwin pausou: `productTakenDown` (um item é de um produto que a Selectwin retirou de venda; nada foi cobrado); `null` numa pausa do lojista ou do cliente."
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Quem pausou a assinatura e por quê; `null` enquanto ela não está pausada."
                           },
                           "_links": {
                             "type": "object",
@@ -57990,6 +58638,10 @@
                       "approvedAt": "string",
                       "customerId": "cus_0a1b2c3d4e5f60718293",
                       "installments": 0,
+                      "itemsSummary": {
+                        "name": "Acme Ltda",
+                        "count": 0
+                      },
                       "paymentLinkId": "string",
                       "originalAmount": "string",
                       "refundedAmount": 5000,
@@ -58019,6 +58671,10 @@
                           "externalReference": "string"
                         }
                       ],
+                      "pause": {
+                        "pausedBy": "seller",
+                        "reasonCode": "productTakenDown"
+                      },
                       "_links": {},
                       "method": "string",
                       "splits": [
@@ -73590,6 +74246,7 @@
                         {
                           "enum": [
                             "seller",
+                            "app",
                             "circuitBreaker",
                             "staff",
                             "appRevoked"
@@ -73600,7 +74257,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Quem desativou: `seller` (você), `circuitBreaker` (a proteção automática, depois de falhas seguidas), `staff`, ou `appRevoked` (você revogou o acesso do app que o criou); `null` enquanto ativo."
+                      "description": "Quem desativou: `seller` (você), `app` (o app que o criou, pelo token dele), `circuitBreaker` (a proteção automática, depois de falhas seguidas), `staff`, ou `appRevoked` (você revogou o acesso do app que o criou); `null` enquanto ativo."
                     },
                     "failedShotsQty": {
                       "type": "integer",
@@ -80173,6 +80830,7 @@
                     "cookies",
                     "metadata",
                     "customInputs",
+                    "customFields",
                     "integrationType",
                     "integrationId",
                     "externalTransactionId",
@@ -80180,7 +80838,8 @@
                     "online",
                     "expiresAt",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "customFieldAnswers"
                   ],
                   "properties": {
                     "id": {
@@ -80499,6 +81158,21 @@
                       "type": "string",
                       "description": "Quando o recurso foi atualizado pela última vez (ISO 8601, UTC)."
                     },
+                    "customFields": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Respostas do comprador aos campos extras do checkout, pela chave do campo; `null` quando não há."
+                    },
                     "customInputs": {
                       "type": "null",
                       "description": "Sempre `null`."
@@ -80629,6 +81303,43 @@
                       ],
                       "description": "O meio de pagamento que o comprador escolheu; `null` até lá."
                     },
+                    "customFieldAnswers": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "label",
+                              "value"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "Id do campo extra a que a resposta pertence."
+                              },
+                              "label": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "description": "O rótulo atual desse campo; `null` quando o campo não existe mais."
+                              },
+                              "value": {
+                                "description": "A resposta do comprador, como foi gravada."
+                              }
+                            },
+                            "description": "Uma resposta do comprador a um campo extra, ao lado da pergunta.",
+                            "additionalProperties": false
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "As respostas do comprador aos campos extras, cada uma com o rótulo atual do seu campo: primeiro na ordem do checkout, depois as respostas cujo campo não existe mais. `null` quando não há respostas. Só na leitura de uma sessão."
+                    },
                     "firstInitialization": {
                       "type": "boolean",
                       "description": "Se é a primeira vez que a sessão foi inicializada."
@@ -80686,6 +81397,7 @@
                     }
                   ],
                   "updatedAt": "string",
+                  "customFields": {},
                   "customInputs": null,
                   "installments": {
                     "max": 0,
@@ -80705,6 +81417,12 @@
                   "paymentSelection": {
                     "method": "string"
                   },
+                  "customFieldAnswers": [
+                    {
+                      "id": "string",
+                      "label": "string"
+                    }
+                  ],
                   "firstInitialization": true,
                   "externalTransactionId": "string"
                 }
@@ -81112,6 +81830,7 @@
                     "cookies",
                     "metadata",
                     "customInputs",
+                    "customFields",
                     "integrationType",
                     "integrationId",
                     "externalTransactionId",
@@ -81438,6 +82157,21 @@
                       "type": "string",
                       "description": "Quando o recurso foi atualizado pela última vez (ISO 8601, UTC)."
                     },
+                    "customFields": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Respostas do comprador aos campos extras do checkout, pela chave do campo; `null` quando não há."
+                    },
                     "customInputs": {
                       "type": "null",
                       "description": "Sempre `null`."
@@ -81625,6 +82359,7 @@
                     }
                   ],
                   "updatedAt": "string",
+                  "customFields": {},
                   "customInputs": null,
                   "installments": {
                     "max": 0,
@@ -82399,7 +83134,7 @@
                   "integrationType": {
                     "type": "string",
                     "maxLength": 50,
-                    "description": "Tipo da integração a que a sessão pertence (ex.: `woocommerce`)."
+                    "description": "Tipo da integração a que a sessão pertence: o slug do tipo da integração que a gerou."
                   },
                   "shippingDelivery": {
                     "type": "object",
@@ -82894,6 +83629,7 @@
                     "billing",
                     "canceledAt",
                     "cancellation",
+                    "pause",
                     "discount",
                     "discounts",
                     "renewalTerms",
@@ -82920,7 +83656,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Tipo da assinatura (`recurring`)."
+                      "description": "Tipo da assinatura: `prepaid` (cada período é cobrado no começo) ou `postpaid` (cada período é cobrado no fim); assinaturas antigas podem mostrar `exactday`."
                     },
                     "items": {
                       "type": "array",
@@ -83037,6 +83773,54 @@
                         "additionalProperties": false
                       },
                       "description": "Os itens."
+                    },
+                    "pause": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "pausedBy",
+                            "reasonCode"
+                          ],
+                          "properties": {
+                            "pausedBy": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "seller",
+                                    "customer",
+                                    "platform"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Quem pausou: `seller` (API ou painel), `customer` (portal) ou `platform` (Selectwin); `null` numa pausa antiga."
+                            },
+                            "reasonCode": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "productTakenDown"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Por que a Selectwin pausou: `productTakenDown` (um item é de um produto que a Selectwin retirou de venda; nada foi cobrado); `null` numa pausa do lojista ou do cliente."
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Quem pausou a assinatura e por quê; `null` enquanto ela não está pausada."
                     },
                     "_links": {
                       "type": "object",
@@ -83941,6 +84725,10 @@
                       "externalReference": "string"
                     }
                   ],
+                  "pause": {
+                    "pausedBy": "seller",
+                    "reasonCode": "productTakenDown"
+                  },
                   "_links": {},
                   "method": "string",
                   "splits": [
@@ -86571,7 +87359,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Até quando a análise de KYC responde (ISO 8601); `null` quando a conta não está em análise ou não tem prazo. Só nas leituras."
+                      "description": "Até quando a análise de KYC responde (ISO 8601). Em análise, conta da entrada em análise e recomeça quando um documento recusado é reenviado; `null` quando a conta não está em análise ou não tem prazo. Só nas leituras."
                     },
                     "documentType": {
                       "type": [
@@ -86605,6 +87393,32 @@
                         }
                       ],
                       "description": "Por que a conta foi parada (recusada, bloqueada ou desativada), quando a plataforma deu um motivo. `null` quando ela não está parada ou nenhum motivo foi dado. Só nas leituras."
+                    },
+                    "teamManagers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "role"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "description": "O nome de exibição da pessoa."
+                          },
+                          "role": {
+                            "enum": [
+                              "owner",
+                              "admin"
+                            ],
+                            "type": "string",
+                            "description": "`owner` ou `admin` da empresa."
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "description": "Quem libera o acesso na equipe: o proprietário e os administradores ativos, o proprietário primeiro, até 3 — só o nome de exibição. Só em `GET /v1/companies/status` e só para uma pessoa da empresa (uma sessão do painel ou do app); ausente para chaves de API e apps externos."
                     },
                     "corporateCnae": {
                       "type": [
@@ -86749,6 +87563,12 @@
                     "code": "string",
                     "text": "string"
                   },
+                  "teamManagers": [
+                    {
+                      "name": "Acme Ltda",
+                      "role": "owner"
+                    }
+                  ],
                   "corporateCnae": "string",
                   "softdescriptor": "string",
                   "corporateOpenDate": "string",
@@ -91460,6 +92280,7 @@
                     "billing",
                     "canceledAt",
                     "cancellation",
+                    "pause",
                     "discount",
                     "discounts",
                     "renewalTerms",
@@ -91486,7 +92307,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Tipo da assinatura (`recurring`)."
+                      "description": "Tipo da assinatura: `prepaid` (cada período é cobrado no começo) ou `postpaid` (cada período é cobrado no fim); assinaturas antigas podem mostrar `exactday`."
                     },
                     "items": {
                       "type": "array",
@@ -91603,6 +92424,54 @@
                         "additionalProperties": false
                       },
                       "description": "Os itens."
+                    },
+                    "pause": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "pausedBy",
+                            "reasonCode"
+                          ],
+                          "properties": {
+                            "pausedBy": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "seller",
+                                    "customer",
+                                    "platform"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Quem pausou: `seller` (API ou painel), `customer` (portal) ou `platform` (Selectwin); `null` numa pausa antiga."
+                            },
+                            "reasonCode": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "productTakenDown"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Por que a Selectwin pausou: `productTakenDown` (um item é de um produto que a Selectwin retirou de venda; nada foi cobrado); `null` numa pausa do lojista ou do cliente."
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Quem pausou a assinatura e por quê; `null` enquanto ela não está pausada."
                     },
                     "_links": {
                       "type": "object",
@@ -92507,6 +93376,10 @@
                       "externalReference": "string"
                     }
                   ],
+                  "pause": {
+                    "pausedBy": "seller",
+                    "reasonCode": "productTakenDown"
+                  },
                   "_links": {},
                   "method": "string",
                   "splits": [
@@ -98294,6 +99167,7 @@
                     "billing",
                     "canceledAt",
                     "cancellation",
+                    "pause",
                     "discount",
                     "discounts",
                     "renewalTerms",
@@ -98320,7 +99194,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Tipo da assinatura (`recurring`)."
+                      "description": "Tipo da assinatura: `prepaid` (cada período é cobrado no começo) ou `postpaid` (cada período é cobrado no fim); assinaturas antigas podem mostrar `exactday`."
                     },
                     "items": {
                       "type": "array",
@@ -98437,6 +99311,54 @@
                         "additionalProperties": false
                       },
                       "description": "Os itens."
+                    },
+                    "pause": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "pausedBy",
+                            "reasonCode"
+                          ],
+                          "properties": {
+                            "pausedBy": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "seller",
+                                    "customer",
+                                    "platform"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Quem pausou: `seller` (API ou painel), `customer` (portal) ou `platform` (Selectwin); `null` numa pausa antiga."
+                            },
+                            "reasonCode": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "productTakenDown"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Por que a Selectwin pausou: `productTakenDown` (um item é de um produto que a Selectwin retirou de venda; nada foi cobrado); `null` numa pausa do lojista ou do cliente."
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Quem pausou a assinatura e por quê; `null` enquanto ela não está pausada."
                     },
                     "_links": {
                       "type": "object",
@@ -99341,6 +100263,10 @@
                       "externalReference": "string"
                     }
                   ],
+                  "pause": {
+                    "pausedBy": "seller",
+                    "reasonCode": "productTakenDown"
+                  },
                   "_links": {},
                   "method": "string",
                   "splits": [
@@ -101612,6 +102538,7 @@
                     "billing",
                     "canceledAt",
                     "cancellation",
+                    "pause",
                     "discount",
                     "discounts",
                     "renewalTerms",
@@ -101638,7 +102565,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Tipo da assinatura (`recurring`)."
+                      "description": "Tipo da assinatura: `prepaid` (cada período é cobrado no começo) ou `postpaid` (cada período é cobrado no fim); assinaturas antigas podem mostrar `exactday`."
                     },
                     "items": {
                       "type": "array",
@@ -101755,6 +102682,54 @@
                         "additionalProperties": false
                       },
                       "description": "Os itens."
+                    },
+                    "pause": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "pausedBy",
+                            "reasonCode"
+                          ],
+                          "properties": {
+                            "pausedBy": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "seller",
+                                    "customer",
+                                    "platform"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Quem pausou: `seller` (API ou painel), `customer` (portal) ou `platform` (Selectwin); `null` numa pausa antiga."
+                            },
+                            "reasonCode": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "productTakenDown"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Por que a Selectwin pausou: `productTakenDown` (um item é de um produto que a Selectwin retirou de venda; nada foi cobrado); `null` numa pausa do lojista ou do cliente."
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Quem pausou a assinatura e por quê; `null` enquanto ela não está pausada."
                     },
                     "_links": {
                       "type": "object",
@@ -102659,6 +103634,10 @@
                       "externalReference": "string"
                     }
                   ],
+                  "pause": {
+                    "pausedBy": "seller",
+                    "reasonCode": "productTakenDown"
+                  },
                   "_links": {},
                   "method": "string",
                   "splits": [
@@ -103037,6 +104016,93 @@
               }
             },
             "description": "Não encontrado"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "statusCode",
+                        "category",
+                        "code",
+                        "message",
+                        "resource"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            }
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "validation",
+                            "authentication",
+                            "authorization",
+                            "payment",
+                            "client",
+                            "server",
+                            "rate_limit",
+                            "pending"
+                          ],
+                          "type": "string"
+                        },
+                        "resource": {
+                          "type": "string"
+                        },
+                        "statusCode": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "description": "Envelope de erro padrão",
+                  "additionalProperties": false
+                },
+                "example": {
+                  "error": {
+                    "code": "idempotencyInProgress",
+                    "status": "Conflict",
+                    "message": "A request with this idempotency key is already being processed.",
+                    "category": "client",
+                    "resource": "server",
+                    "statusCode": 409
+                  }
+                }
+              }
+            },
+            "description": "Conflito (idempotência ou estado)"
           },
           "422": {
             "content": {
@@ -105287,12 +106353,13 @@
                 },
                 "example": {
                   "error": {
-                    "code": "invalidParameters",
-                    "status": "Bad Request",
-                    "message": "Validation errors occurred.",
-                    "category": "validation",
+                    "code": "tooManyRequests",
+                    "status": "Too Many Requests",
+                    "details": "This endpoint is rate limited. Check the Retry-After response header for when to retry.",
+                    "message": "Too many requests. Please slow down and retry after a short wait.",
+                    "category": "rate_limit",
                     "resource": "server",
-                    "statusCode": 400
+                    "statusCode": 429
                   }
                 }
               }
@@ -106664,6 +107731,93 @@
             },
             "description": "Não encontrado"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "statusCode",
+                        "category",
+                        "code",
+                        "message",
+                        "resource"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            }
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "validation",
+                            "authentication",
+                            "authorization",
+                            "payment",
+                            "client",
+                            "server",
+                            "rate_limit",
+                            "pending"
+                          ],
+                          "type": "string"
+                        },
+                        "resource": {
+                          "type": "string"
+                        },
+                        "statusCode": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "description": "Envelope de erro padrão",
+                  "additionalProperties": false
+                },
+                "example": {
+                  "error": {
+                    "code": "idempotencyInProgress",
+                    "status": "Conflict",
+                    "message": "A request with this idempotency key is already being processed.",
+                    "category": "client",
+                    "resource": "server",
+                    "statusCode": 409
+                  }
+                }
+              }
+            },
+            "description": "Conflito (idempotência ou estado)"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -107583,6 +108737,93 @@
             },
             "description": "Não encontrado"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "statusCode",
+                        "category",
+                        "code",
+                        "message",
+                        "resource"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            }
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "validation",
+                            "authentication",
+                            "authorization",
+                            "payment",
+                            "client",
+                            "server",
+                            "rate_limit",
+                            "pending"
+                          ],
+                          "type": "string"
+                        },
+                        "resource": {
+                          "type": "string"
+                        },
+                        "statusCode": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "description": "Envelope de erro padrão",
+                  "additionalProperties": false
+                },
+                "example": {
+                  "error": {
+                    "code": "idempotencyInProgress",
+                    "status": "Conflict",
+                    "message": "A request with this idempotency key is already being processed.",
+                    "category": "client",
+                    "resource": "server",
+                    "statusCode": 409
+                  }
+                }
+              }
+            },
+            "description": "Conflito (idempotência ou estado)"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -108250,6 +109491,93 @@
               }
             },
             "description": "Não encontrado"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "statusCode",
+                        "category",
+                        "code",
+                        "message",
+                        "resource"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            }
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "validation",
+                            "authentication",
+                            "authorization",
+                            "payment",
+                            "client",
+                            "server",
+                            "rate_limit",
+                            "pending"
+                          ],
+                          "type": "string"
+                        },
+                        "resource": {
+                          "type": "string"
+                        },
+                        "statusCode": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "description": "Envelope de erro padrão",
+                  "additionalProperties": false
+                },
+                "example": {
+                  "error": {
+                    "code": "idempotencyInProgress",
+                    "status": "Conflict",
+                    "message": "A request with this idempotency key is already being processed.",
+                    "category": "client",
+                    "resource": "server",
+                    "statusCode": 409
+                  }
+                }
+              }
+            },
+            "description": "Conflito (idempotência ou estado)"
           },
           "500": {
             "content": {
@@ -109212,7 +110540,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Até quando a análise de KYC responde (ISO 8601); `null` quando a conta não está em análise ou não tem prazo. Só nas leituras."
+                      "description": "Até quando a análise de KYC responde (ISO 8601). Em análise, conta da entrada em análise e recomeça quando um documento recusado é reenviado; `null` quando a conta não está em análise ou não tem prazo. Só nas leituras."
                     },
                     "documentType": {
                       "type": [
@@ -109246,6 +110574,32 @@
                         }
                       ],
                       "description": "Por que a conta foi parada (recusada, bloqueada ou desativada), quando a plataforma deu um motivo. `null` quando ela não está parada ou nenhum motivo foi dado. Só nas leituras."
+                    },
+                    "teamManagers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "role"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "description": "O nome de exibição da pessoa."
+                          },
+                          "role": {
+                            "enum": [
+                              "owner",
+                              "admin"
+                            ],
+                            "type": "string",
+                            "description": "`owner` ou `admin` da empresa."
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "description": "Quem libera o acesso na equipe: o proprietário e os administradores ativos, o proprietário primeiro, até 3 — só o nome de exibição. Só em `GET /v1/companies/status` e só para uma pessoa da empresa (uma sessão do painel ou do app); ausente para chaves de API e apps externos."
                     },
                     "corporateCnae": {
                       "type": [
@@ -109390,6 +110744,12 @@
                     "code": "string",
                     "text": "string"
                   },
+                  "teamManagers": [
+                    {
+                      "name": "Acme Ltda",
+                      "role": "owner"
+                    }
+                  ],
                   "corporateCnae": "string",
                   "softdescriptor": "string",
                   "corporateOpenDate": "string",
@@ -110052,7 +111412,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Até quando a análise de KYC responde (ISO 8601); `null` quando a conta não está em análise ou não tem prazo. Só nas leituras."
+                      "description": "Até quando a análise de KYC responde (ISO 8601). Em análise, conta da entrada em análise e recomeça quando um documento recusado é reenviado; `null` quando a conta não está em análise ou não tem prazo. Só nas leituras."
                     },
                     "documentType": {
                       "type": [
@@ -110086,6 +111446,32 @@
                         }
                       ],
                       "description": "Por que a conta foi parada (recusada, bloqueada ou desativada), quando a plataforma deu um motivo. `null` quando ela não está parada ou nenhum motivo foi dado. Só nas leituras."
+                    },
+                    "teamManagers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "role"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "description": "O nome de exibição da pessoa."
+                          },
+                          "role": {
+                            "enum": [
+                              "owner",
+                              "admin"
+                            ],
+                            "type": "string",
+                            "description": "`owner` ou `admin` da empresa."
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "description": "Quem libera o acesso na equipe: o proprietário e os administradores ativos, o proprietário primeiro, até 3 — só o nome de exibição. Só em `GET /v1/companies/status` e só para uma pessoa da empresa (uma sessão do painel ou do app); ausente para chaves de API e apps externos."
                     },
                     "corporateCnae": {
                       "type": [
@@ -110230,6 +111616,12 @@
                     "code": "string",
                     "text": "string"
                   },
+                  "teamManagers": [
+                    {
+                      "name": "Acme Ltda",
+                      "role": "owner"
+                    }
+                  ],
                   "corporateCnae": "string",
                   "softdescriptor": "string",
                   "corporateOpenDate": "string",
@@ -110753,6 +112145,10 @@
                             "maxLength": 40,
                             "minLength": 2,
                             "description": "Nacionalidade do representante (padrão `BR`). O nome mantém a grafia histórica."
+                          },
+                          "isPoliticallyExposed": {
+                            "type": "boolean",
+                            "description": "Se o representante legal é pessoa politicamente exposta (PEP)."
                           }
                         },
                         "description": "O representante legal da empresa."
@@ -111035,7 +112431,8 @@
                   "position": "string",
                   "birthDate": "1990-05-20",
                   "firstName": "João",
-                  "nacionality": "string"
+                  "nacionality": "string",
+                  "isPoliticallyExposed": true
                 },
                 "phone": {
                   "number": "1000",
@@ -111291,7 +112688,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Até quando a análise de KYC responde (ISO 8601); `null` quando a conta não está em análise ou não tem prazo. Só nas leituras."
+                      "description": "Até quando a análise de KYC responde (ISO 8601). Em análise, conta da entrada em análise e recomeça quando um documento recusado é reenviado; `null` quando a conta não está em análise ou não tem prazo. Só nas leituras."
                     },
                     "documentType": {
                       "type": [
@@ -111325,6 +112722,32 @@
                         }
                       ],
                       "description": "Por que a conta foi parada (recusada, bloqueada ou desativada), quando a plataforma deu um motivo. `null` quando ela não está parada ou nenhum motivo foi dado. Só nas leituras."
+                    },
+                    "teamManagers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "role"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "description": "O nome de exibição da pessoa."
+                          },
+                          "role": {
+                            "enum": [
+                              "owner",
+                              "admin"
+                            ],
+                            "type": "string",
+                            "description": "`owner` ou `admin` da empresa."
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "description": "Quem libera o acesso na equipe: o proprietário e os administradores ativos, o proprietário primeiro, até 3 — só o nome de exibição. Só em `GET /v1/companies/status` e só para uma pessoa da empresa (uma sessão do painel ou do app); ausente para chaves de API e apps externos."
                     },
                     "corporateCnae": {
                       "type": [
@@ -111469,6 +112892,12 @@
                     "code": "string",
                     "text": "string"
                   },
+                  "teamManagers": [
+                    {
+                      "name": "Acme Ltda",
+                      "role": "owner"
+                    }
+                  ],
                   "corporateCnae": "string",
                   "softdescriptor": "string",
                   "corporateOpenDate": "string",
@@ -112156,7 +113585,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Até quando a análise de KYC responde (ISO 8601); `null` quando a conta não está em análise ou não tem prazo. Só nas leituras."
+                      "description": "Até quando a análise de KYC responde (ISO 8601). Em análise, conta da entrada em análise e recomeça quando um documento recusado é reenviado; `null` quando a conta não está em análise ou não tem prazo. Só nas leituras."
                     },
                     "documentType": {
                       "type": [
@@ -112190,6 +113619,32 @@
                         }
                       ],
                       "description": "Por que a conta foi parada (recusada, bloqueada ou desativada), quando a plataforma deu um motivo. `null` quando ela não está parada ou nenhum motivo foi dado. Só nas leituras."
+                    },
+                    "teamManagers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "role"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "description": "O nome de exibição da pessoa."
+                          },
+                          "role": {
+                            "enum": [
+                              "owner",
+                              "admin"
+                            ],
+                            "type": "string",
+                            "description": "`owner` ou `admin` da empresa."
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "description": "Quem libera o acesso na equipe: o proprietário e os administradores ativos, o proprietário primeiro, até 3 — só o nome de exibição. Só em `GET /v1/companies/status` e só para uma pessoa da empresa (uma sessão do painel ou do app); ausente para chaves de API e apps externos."
                     },
                     "corporateCnae": {
                       "type": [
@@ -112334,6 +113789,12 @@
                     "code": "string",
                     "text": "string"
                   },
+                  "teamManagers": [
+                    {
+                      "name": "Acme Ltda",
+                      "role": "owner"
+                    }
+                  ],
                   "corporateCnae": "string",
                   "softdescriptor": "string",
                   "corporateOpenDate": "string",
@@ -113176,7 +114637,7 @@
                             "string",
                             "null"
                           ],
-                          "description": "Até quando a análise de KYC responde (ISO 8601); `null` quando a conta não está em análise ou não tem prazo. Só nas leituras."
+                          "description": "Até quando a análise de KYC responde (ISO 8601). Em análise, conta da entrada em análise e recomeça quando um documento recusado é reenviado; `null` quando a conta não está em análise ou não tem prazo. Só nas leituras."
                         },
                         "documentType": {
                           "type": [
@@ -113210,6 +114671,32 @@
                             }
                           ],
                           "description": "Por que a conta foi parada (recusada, bloqueada ou desativada), quando a plataforma deu um motivo. `null` quando ela não está parada ou nenhum motivo foi dado. Só nas leituras."
+                        },
+                        "teamManagers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "name",
+                              "role"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "description": "O nome de exibição da pessoa."
+                              },
+                              "role": {
+                                "enum": [
+                                  "owner",
+                                  "admin"
+                                ],
+                                "type": "string",
+                                "description": "`owner` ou `admin` da empresa."
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "description": "Quem libera o acesso na equipe: o proprietário e os administradores ativos, o proprietário primeiro, até 3 — só o nome de exibição. Só em `GET /v1/companies/status` e só para uma pessoa da empresa (uma sessão do painel ou do app); ausente para chaves de API e apps externos."
                         },
                         "corporateCnae": {
                           "type": [
@@ -113380,6 +114867,12 @@
                       "code": "string",
                       "text": "string"
                     },
+                    "teamManagers": [
+                      {
+                        "name": "Acme Ltda",
+                        "role": "owner"
+                      }
+                    ],
                     "corporateCnae": "string",
                     "softdescriptor": "string",
                     "corporateOpenDate": "string",
@@ -114032,7 +115525,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Até quando a análise de KYC responde (ISO 8601); `null` quando a conta não está em análise ou não tem prazo. Só nas leituras."
+                      "description": "Até quando a análise de KYC responde (ISO 8601). Em análise, conta da entrada em análise e recomeça quando um documento recusado é reenviado; `null` quando a conta não está em análise ou não tem prazo. Só nas leituras."
                     },
                     "documentType": {
                       "type": [
@@ -114066,6 +115559,32 @@
                         }
                       ],
                       "description": "Por que a conta foi parada (recusada, bloqueada ou desativada), quando a plataforma deu um motivo. `null` quando ela não está parada ou nenhum motivo foi dado. Só nas leituras."
+                    },
+                    "teamManagers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "role"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "description": "O nome de exibição da pessoa."
+                          },
+                          "role": {
+                            "enum": [
+                              "owner",
+                              "admin"
+                            ],
+                            "type": "string",
+                            "description": "`owner` ou `admin` da empresa."
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "description": "Quem libera o acesso na equipe: o proprietário e os administradores ativos, o proprietário primeiro, até 3 — só o nome de exibição. Só em `GET /v1/companies/status` e só para uma pessoa da empresa (uma sessão do painel ou do app); ausente para chaves de API e apps externos."
                     },
                     "corporateCnae": {
                       "type": [
@@ -114210,6 +115729,12 @@
                     "code": "string",
                     "text": "string"
                   },
+                  "teamManagers": [
+                    {
+                      "name": "Acme Ltda",
+                      "role": "owner"
+                    }
+                  ],
                   "corporateCnae": "string",
                   "softdescriptor": "string",
                   "corporateOpenDate": "string",
@@ -116873,6 +118398,93 @@
             },
             "description": "Não encontrado"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "statusCode",
+                        "category",
+                        "code",
+                        "message",
+                        "resource"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            }
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "validation",
+                            "authentication",
+                            "authorization",
+                            "payment",
+                            "client",
+                            "server",
+                            "rate_limit",
+                            "pending"
+                          ],
+                          "type": "string"
+                        },
+                        "resource": {
+                          "type": "string"
+                        },
+                        "statusCode": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "description": "Envelope de erro padrão",
+                  "additionalProperties": false
+                },
+                "example": {
+                  "error": {
+                    "code": "idempotencyInProgress",
+                    "status": "Conflict",
+                    "message": "A request with this idempotency key is already being processed.",
+                    "category": "client",
+                    "resource": "server",
+                    "statusCode": 409
+                  }
+                }
+              }
+            },
+            "description": "Conflito (idempotência ou estado)"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -117175,7 +118787,6 @@
                   },
                   "enabled": {
                     "type": "boolean",
-                    "default": true,
                     "description": "Se a variante está à venda."
                   },
                   "pricing": {
@@ -118319,6 +119930,93 @@
             },
             "description": "Não encontrado"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "statusCode",
+                        "category",
+                        "code",
+                        "message",
+                        "resource"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            }
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "validation",
+                            "authentication",
+                            "authorization",
+                            "payment",
+                            "client",
+                            "server",
+                            "rate_limit",
+                            "pending"
+                          ],
+                          "type": "string"
+                        },
+                        "resource": {
+                          "type": "string"
+                        },
+                        "statusCode": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "description": "Envelope de erro padrão",
+                  "additionalProperties": false
+                },
+                "example": {
+                  "error": {
+                    "code": "idempotencyInProgress",
+                    "status": "Conflict",
+                    "message": "A request with this idempotency key is already being processed.",
+                    "category": "client",
+                    "resource": "server",
+                    "statusCode": 409
+                  }
+                }
+              }
+            },
+            "description": "Conflito (idempotência ou estado)"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -118621,7 +120319,6 @@
                   },
                   "enabled": {
                     "type": "boolean",
-                    "default": true,
                     "description": "Se a variante está à venda."
                   },
                   "pricing": {
@@ -119242,6 +120939,93 @@
               }
             },
             "description": "Não encontrado"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "statusCode",
+                        "category",
+                        "code",
+                        "message",
+                        "resource"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            }
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "validation",
+                            "authentication",
+                            "authorization",
+                            "payment",
+                            "client",
+                            "server",
+                            "rate_limit",
+                            "pending"
+                          ],
+                          "type": "string"
+                        },
+                        "resource": {
+                          "type": "string"
+                        },
+                        "statusCode": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "description": "Envelope de erro padrão",
+                  "additionalProperties": false
+                },
+                "example": {
+                  "error": {
+                    "code": "idempotencyInProgress",
+                    "status": "Conflict",
+                    "message": "A request with this idempotency key is already being processed.",
+                    "category": "client",
+                    "resource": "server",
+                    "statusCode": 409
+                  }
+                }
+              }
+            },
+            "description": "Conflito (idempotência ou estado)"
           },
           "500": {
             "content": {
@@ -125051,6 +126835,93 @@
             },
             "description": "Não encontrado"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "statusCode",
+                        "category",
+                        "code",
+                        "message",
+                        "resource"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            }
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "validation",
+                            "authentication",
+                            "authorization",
+                            "payment",
+                            "client",
+                            "server",
+                            "rate_limit",
+                            "pending"
+                          ],
+                          "type": "string"
+                        },
+                        "resource": {
+                          "type": "string"
+                        },
+                        "statusCode": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "description": "Envelope de erro padrão",
+                  "additionalProperties": false
+                },
+                "example": {
+                  "error": {
+                    "code": "idempotencyInProgress",
+                    "status": "Conflict",
+                    "message": "A request with this idempotency key is already being processed.",
+                    "category": "client",
+                    "resource": "server",
+                    "statusCode": 409
+                  }
+                }
+              }
+            },
+            "description": "Conflito (idempotência ou estado)"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -125834,6 +127705,93 @@
               }
             },
             "description": "Não encontrado"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "statusCode",
+                        "category",
+                        "code",
+                        "message",
+                        "resource"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            }
+                          }
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "enum": [
+                            "validation",
+                            "authentication",
+                            "authorization",
+                            "payment",
+                            "client",
+                            "server",
+                            "rate_limit",
+                            "pending"
+                          ],
+                          "type": "string"
+                        },
+                        "resource": {
+                          "type": "string"
+                        },
+                        "statusCode": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "description": "Envelope de erro padrão",
+                  "additionalProperties": false
+                },
+                "example": {
+                  "error": {
+                    "code": "idempotencyInProgress",
+                    "status": "Conflict",
+                    "message": "A request with this idempotency key is already being processed.",
+                    "category": "client",
+                    "resource": "server",
+                    "statusCode": 409
+                  }
+                }
+              }
+            },
+            "description": "Conflito (idempotência ou estado)"
           },
           "422": {
             "content": {
@@ -127919,7 +129877,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Até quando a análise responde; `null` fora de uma análise."
+                      "description": "Até quando a análise responde; em análise, recomeça quando um documento recusado é reenviado; `null` fora de uma análise."
                     },
                     "lastStatusChange": {
                       "anyOf": [
